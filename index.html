@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vision Mushroom – Global expansion</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700;1,9..40,400&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="setup-screen" class="setup-screen">
+      <form id="setup-form" class="setup-card" novalidate>
+        <h2 class="setup-title">Vision Mushroom</h2>
+        <p class="setup-lead">Enter your company details to begin the map.</p>
+        <div class="field">
+          <label for="company-name">Company name</label>
+          <input
+            id="company-name"
+            name="company"
+            type="text"
+            autocomplete="organization"
+            required
+            maxlength="120"
+            placeholder="e.g. Acme Corp"
+          />
+        </div>
+        <div class="field field-inline">
+          <label for="company-color">Company color</label>
+          <div class="color-row">
+            <input id="company-color" name="color" type="color" value="#2d9d5a" aria-label="Company brand color" />
+            <span class="color-hex" id="company-color-hex" aria-hidden="true">#2d9d5a</span>
+          </div>
+          <p class="field-hint">Regions light up in this color when a branch is established.</p>
+        </div>
+        <button type="submit" class="btn-primary">Start expansion</button>
+      </form>
+    </div>
+
+    <div id="app" class="app is-hidden" hidden>
+      <header class="header">
+        <h1>Vision Mushroom</h1>
+        <p class="tagline" id="company-tagline">Branch expansion across the map</p>
+      </header>
+      <main class="main">
+        <section class="latest-branch" aria-live="polite">
+          <span class="latest-branch-label">Latest branch established</span>
+          <p class="latest-branch-name" id="latest-branch-name">—</p>
+        </section>
+        <section class="stats">
+          <div class="stat">
+            <span class="stat-label">Regions on map</span>
+            <span class="stat-value" id="stat-total">—</span>
+          </div>
+          <div class="stat stat-highlight">
+            <span class="stat-label">Branches established</span>
+            <span class="stat-value" id="stat-reached">—</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Coverage</span>
+            <span class="stat-value" id="stat-percent">—</span>
+          </div>
+        </section>
+        <div class="map-wrap">
+          <svg
+            id="map"
+            class="map"
+            role="img"
+            aria-label="World map; established regions use your company color"
+          ></svg>
+        </div>
+        <aside class="legend">
+          <span class="legend-item legend-unreached">Not yet reached</span>
+          <span class="legend-item legend-reached">Branch established</span>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
