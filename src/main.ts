@@ -10,8 +10,28 @@ import "./style.css";
 /** ISO 3166-1 numeric id used by world-atlas for Uganda */
 const SEED_NUMERIC_ID = "800";
 
-/** Milliseconds between lighting each new region after the seed */
-const STEP_MS = 700;
+const SPEED_OPTIONS = {
+  1: { label: "Very slow", stepMs: 10000 },
+  2: { label: "Slower", stepMs: 5000 },
+  3: { label: "Slow", stepMs: 3000 },
+  4: { label: "Relaxed", stepMs: 1500 },
+  5: { label: "Normal", stepMs: 700 },
+  6: { label: "Fast", stepMs: 400 },
+  7: { label: "Very fast", stepMs: 200 },
+} as const;
+
+type SpeedLevel = keyof typeof SPEED_OPTIONS;
+type TargetContinent = "world" | "AF" | "AS" | "EU" | "NA" | "SA" | "OC";
+
+const CONTINENT_NAMES: Record<TargetContinent, string> = {
+  world: "the world",
+  AF: "Africa",
+  AS: "Asia",
+  EU: "Europe",
+  NA: "North America",
+  SA: "South America",
+  OC: "Oceania",
+};
 
 /**
  * Relative selection weight for African regions vs non-African when choosing randomly.
@@ -22,6 +42,8 @@ const AFRICA_SELECTION_WEIGHT = 5;
 const svgNs = "http://www.w3.org/2000/svg";
 
 type CountryFeature = Feature<Geometry, GeoJsonProperties> & { id?: string | number };
+
+let activeTimer: number | null = null;
 
 function regionKey(f: CountryFeature): string {
   if (f.id != null && f.id !== "") return String(f.id);
@@ -37,18 +59,22 @@ function displayNameForFeature(f: CountryFeature): string {
   return typeof n === "string" && n.length > 0 ? n : "Unknown region";
 }
 
-function isAfricaRegion(f: CountryFeature): boolean {
+function continentForRegion(f: CountryFeature): string | null {
   const id = f.id;
   if (id != null && id !== "") {
     const a2 = numericToAlpha2(String(id));
     if (a2 && countries[a2 as keyof typeof countries]) {
-      return countries[a2 as keyof typeof countries].continent === "AF";
+      return countries[a2 as keyof typeof countries].continent;
     }
-    return false;
+    return null;
   }
   const name = f.properties?.name;
-  if (name === "Somaliland") return true;
-  return false;
+  if (name === "Somaliland") return "AF";
+  return null;
+}
+
+function isAfricaRegion(f: CountryFeature): boolean {
+  return continentForRegion(f) === "AF";
 }
 
 function pickWeightedRandom(pool: CountryFeature[]): CountryFeature {
@@ -115,13 +141,27 @@ function setLatestBranchName(name: string): void {
   if (el) el.textContent = name;
 }
 
-function startVisualization(companyName: string): void {
+function stopVisualization(): void {
+  if (activeTimer != null) {
+    window.clearInterval(activeTimer);
+    activeTimer = null;
+  }
+}
+
+function startVisualization(
+  companyName: string,
+  stepMs: number,
+  targetContinent: TargetContinent,
+): void {
   const svg = document.querySelector<SVGSVGElement>("#map");
   if (!svg) return;
 
+  stopVisualization();
+  svg.replaceChildren();
+
   svg.setAttribute(
     "aria-label",
-    `World map for ${companyName}; established regions use your company color`,
+    `World map for ${companyName}; target is ${CONTINENT_NAMES[targetContinent]} and established regions use your company color`,
   );
 
   const topology = countriesTopology as unknown as Topology;
@@ -147,6 +187,8 @@ function startVisualization(companyName: string): void {
 
   const pathByKey = new Map<string, SVGPathElement>();
   const nameByKey = new Map<string, string>();
+  const featureByKey = new Map<string, CountryFeature>();
+  const eligibleKeys = new Set<string>();
 
   for (const f of features) {
     const d = pathFn(f);
@@ -154,10 +196,13 @@ function startVisualization(companyName: string): void {
 
     const key = regionKey(f);
     nameByKey.set(key, displayNameForFeature(f));
+    featureByKey.set(key, f);
 
     const pathEl = document.createElementNS(svgNs, "path");
     pathEl.setAttribute("d", d);
-    pathEl.setAttribute("class", "country");
+    const isEligible = targetContinent === "world" || continentForRegion(f) === targetContinent;
+    pathEl.setAttribute("class", isEligible ? "country" : "country is-out-of-scope");
+    if (isEligible) eligibleKeys.add(key);
     pathEl.dataset.regionKey = key;
 
     const label = f.properties?.name;
@@ -167,13 +212,14 @@ function startVisualization(companyName: string): void {
     pathByKey.set(key, pathEl);
   }
 
-  const totalRegions = pathByKey.size;
-  const seedKey =
-    [...pathByKey.keys()].find((k) => k === SEED_NUMERIC_ID) ??
-    [...pathByKey.entries()].find(([, el]) => el.getAttribute("aria-label") === "Uganda")?.[0];
+  const totalRegions = eligibleKeys.size;
+  const ugandaKey =
+    [...eligibleKeys].find((k) => k === SEED_NUMERIC_ID) ??
+    [...eligibleKeys].find((k) => pathByKey.get(k)?.getAttribute("aria-label") === "Uganda");
+  const seedKey = ugandaKey ?? [...eligibleKeys][Math.floor(Math.random() * eligibleKeys.size)];
 
   if (!seedKey) {
-    console.error("Uganda (seed) not found in map data.");
+    console.error("No regions were found for the selected target.");
     updateStats(0, totalRegions);
     return;
   }
@@ -193,31 +239,46 @@ function startVisualization(companyName: string): void {
   updateStats(0, totalRegions);
   lightRegion(seedKey);
 
-  const timer = window.setInterval(() => {
-    const remaining = [...pathByKey.keys()].filter((k) => !reachedKeys.has(k));
+  activeTimer = window.setInterval(() => {
+    const remaining = [...eligibleKeys].filter((k) => !reachedKeys.has(k));
     if (remaining.length === 0) {
-      window.clearInterval(timer);
+      stopVisualization();
       return;
     }
     const pool = remaining
-      .map((k) => features.find((f) => regionKey(f) === k))
+      .map((k) => featureByKey.get(k))
       .filter((f): f is CountryFeature => f != null);
     const next = pickWeightedRandom(pool);
     lightRegion(regionKey(next));
-  }, STEP_MS);
+  }, stepMs);
 }
 
 function wireSetupForm(): void {
   const form = document.getElementById("setup-form");
   const nameInput = document.getElementById("company-name") as HTMLInputElement | null;
   const colorInput = document.getElementById("company-color") as HTMLInputElement | null;
+  const speedInput = document.getElementById("company-speed") as HTMLInputElement | null;
+  const continentInput = document.getElementById("target-continent") as HTMLSelectElement | null;
+  const speedValue = document.getElementById("company-speed-value") as HTMLOutputElement | null;
   const hexLabel = document.getElementById("company-color-hex");
   const setupScreen = document.getElementById("setup-screen");
   const appEl = document.getElementById("app");
   const tagline = document.getElementById("company-tagline");
+  const companyTitle = document.getElementById("company-name-title");
+  const backButton = document.getElementById("back-to-setup") as HTMLButtonElement | null;
+  const map = document.getElementById("map");
+  const outsideLegend = document.getElementById("legend-outside");
   const submitBtn = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
 
-  if (!form || !nameInput || !colorInput || !setupScreen || !appEl) return;
+  if (
+    !form ||
+    !nameInput ||
+    !colorInput ||
+    !speedInput ||
+    !continentInput ||
+    !setupScreen ||
+    !appEl
+  ) return;
 
   const colorPicker = colorInput;
 
@@ -228,6 +289,21 @@ function wireSetupForm(): void {
 
   colorPicker.addEventListener("input", syncHexLabel);
   syncHexLabel();
+
+  function selectedSpeed(): (typeof SPEED_OPTIONS)[SpeedLevel] {
+    const level = Number(speedInput?.value ?? 5) as SpeedLevel;
+    return SPEED_OPTIONS[level] ?? SPEED_OPTIONS[5];
+  }
+
+  function syncSpeedLabel(): void {
+    const option = selectedSpeed();
+    if (speedValue) {
+      speedValue.textContent = `${option.label} · ${(option.stepMs / 1000).toFixed(1)} sec`;
+    }
+  }
+
+  speedInput.addEventListener("input", syncSpeedLabel);
+  syncSpeedLabel();
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -242,15 +318,30 @@ function wireSetupForm(): void {
     if (submitBtn) submitBtn.style.color = contrastButtonLabel(colorPicker.value);
 
     document.title = `${companyName} – Vision Mushroom`;
+    if (companyTitle) companyTitle.textContent = companyName;
+    const targetContinent = continentInput.value as TargetContinent;
     if (tagline) {
-      tagline.textContent = `${companyName} — branch expansion across the map`;
+      tagline.textContent = `Branch expansion across ${CONTINENT_NAMES[targetContinent]}`;
     }
+    outsideLegend?.classList.toggle("is-hidden", targetContinent === "world");
 
     setupScreen.classList.add("is-hidden");
     appEl.classList.remove("is-hidden");
     appEl.removeAttribute("hidden");
 
-    startVisualization(companyName);
+    startVisualization(companyName, selectedSpeed().stepMs, targetContinent);
+  });
+
+  backButton?.addEventListener("click", () => {
+    stopVisualization();
+    map?.replaceChildren();
+    updateStats(0, 0);
+    setLatestBranchName("—");
+    appEl.classList.add("is-hidden");
+    appEl.setAttribute("hidden", "");
+    setupScreen.classList.remove("is-hidden");
+    document.title = "Vision Mushroom – Global expansion";
+    nameInput.focus();
   });
 }
 

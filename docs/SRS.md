@@ -86,11 +86,14 @@ The following baseline is the intended implementation for v1.0. It satisfies the
 
 ### 3.1 In Scope (v1.0)
 
-- World map showing all countries from the dataset with a default “unreached” appearance.
+- World map showing all countries from the dataset; target regions use the “unreached” appearance while out-of-target regions are dimmed.
 - Visual transition from unreached to reached (e.g. color interpolation or CSS transition on fill), giving a gradual “light up” effect.
-- **Mandatory first step:** Uganda must become reached before any other country.
-- After Uganda, additional countries become reached according to **random** selection with **strong preference for African** countries (configurable weighting factor in implementation).
-- Display of **coverage:** number of reached countries, total countries in the dataset, and percentage reached.
+- Target selector with the whole world as the default and individual continent options.
+- Uganda is the first reached country for whole-world and Africa targets; other continent targets begin inside the selected continent.
+- Additional countries become reached at random inside the target. Whole-world mode applies a **strong preference for African** countries.
+- User-selectable animation delays from 0.2 to 10 seconds.
+- Display of **target coverage:** reached target regions, total target regions, and percentage reached.
+- A control that stops the animation and returns to configuration.
 - Simple, readable layout: map plus statistics (and optional legend).
 - Basic responsiveness so the page remains usable on common viewport sizes.
 
@@ -105,8 +108,8 @@ The following baseline is the intended implementation for v1.0. It satisfies the
 ### 3.3 Future Enhancements (Non-binding)
 
 - Persist reached set across reloads (e.g. `localStorage` or import/export of JSON).
-- Manual controls: pause, step, reset, replay animation.
-- Adjustable animation interval and Africa bias from the UI.
+- Manual controls: pause, step, and replay animation.
+- Adjustable Africa bias from the UI.
 - Deep linking or embed mode for presentations.
 
 ---
@@ -119,10 +122,11 @@ The following baseline is the intended implementation for v1.0. It satisfies the
 **Preconditions:** Page loaded; map data available.  
 **Main success scenario:**
 
-1. System renders all countries in the unreached state (e.g. red fill).
-2. System marks Uganda as reached and animates its region toward the reached color (e.g. green).
-3. System repeatedly selects another unreached country using random selection with Africa bias until all countries are reached or the viewer leaves the page.
-4. System updates coverage statistics after each new country is reached.
+1. System renders target countries in the unreached state and dims countries outside the target.
+2. Viewer optionally selects a target continent; the default target is the whole world.
+3. System starts with Uganda for the whole-world or Africa target, or a country within the selected non-African target.
+4. System repeatedly selects another unreached country within the target until all target countries are reached or the viewer leaves the page.
+5. System updates target coverage statistics after each new country is reached.
 
 **Postconditions:** Coverage reflects the current set of reached countries.
 
@@ -132,7 +136,7 @@ The following baseline is the intended implementation for v1.0. It satisfies the
 **Preconditions:** Page loaded.  
 **Main success scenario:**
 
-1. Viewer reads the displayed count of reached countries and total countries (from dataset).
+1. Viewer reads the displayed count of reached target regions and total target regions.
 2. Viewer reads the percentage coverage.
 
 ---
@@ -142,14 +146,16 @@ The following baseline is the intended implementation for v1.0. It satisfies the
 | ID | Requirement |
 | --- | --- |
 | FR-001 | The system SHALL render a world map where each country in the dataset is individually styled (e.g. SVG path or equivalent per region). |
-| FR-002 | Initially, every country SHALL appear in the unreached visual style (default: red fill). |
+| FR-002 | Initially, every target country SHALL appear in the unreached visual style (default: red fill); countries outside a continent target SHALL remain visible but visually dimmed. |
 | FR-003 | When a country becomes reached, its fill SHALL transition smoothly toward the reached style (default: green), using a gradual change perceptible to the user (e.g. CSS transition on fill over a defined duration). |
-| FR-004 | Uganda SHALL be the first country marked reached on initial load or animation start; no other country may become reached before Uganda. |
-| FR-005 | After Uganda, each subsequent reached country SHALL be chosen at random from the set of not-yet-reached countries, with selection probability weighted so that African countries are preferred over non-African countries. The weighting SHALL be implementable as a configurable ratio (e.g. Africa vs rest). |
-| FR-006 | The system SHALL display the count of reached countries, the total number of countries in the dataset, and the percentage `reached / total * 100`, updated as countries become reached. |
+| FR-004 | The configuration SHALL allow a target continent to be selected, defaulting to the whole world. Uganda SHALL be first for the whole-world and Africa targets; other targets SHALL begin within the selected continent. |
+| FR-005 | Each subsequent reached country SHALL be chosen at random from the target's not-yet-reached countries. Whole-world selection SHALL retain a configurable preference for African countries. |
+| FR-006 | The system SHALL display the count of reached target regions, total target regions, and percentage `reached / target total * 100`, updated as countries become reached. |
 | FR-007 | Percentage and counts SHALL be derived from the same dataset used to draw the map (see assumptions in Section 8). |
 | FR-008 | The interface SHALL include a clear page title or product name identifying Vision Mushroom. |
 | FR-009 | The layout SHALL keep the map and coverage information visible together on a typical desktop viewport without mandatory scrolling; on small screens, vertical stacking is acceptable. |
+| FR-010 | The viewer SHALL be able to choose delays from 0.2 seconds through 10 seconds between newly reached regions. |
+| FR-011 | The viewer SHALL be able to stop the current animation and return to the configuration screen. |
 
 ---
 
@@ -188,7 +194,7 @@ The following baseline is the intended implementation for v1.0. It satisfies the
 
 ### 8.2 Dataset Assumption
 
-- **Total country count** and **coverage percentage** are defined relative to the **map dataset** (e.g. if the dataset includes 177 sovereign units and several territories, “100%” means all features in that dataset are reached—not necessarily the United Nations member count). The UI SHOULD label totals in a way that avoids misleading users (e.g. “countries on map” or “regions” if the dataset mixes types).
+- **Target region count** and **coverage percentage** are defined relative to the selected target within the map dataset. In whole-world mode, “100%” means all features in the dataset are reached; for a continent, it means all features classified within that continent are reached. The UI SHALL label the value as target regions to avoid implying a UN member count.
 
 ---
 
@@ -200,8 +206,10 @@ The implementation SHALL use an explicit allowlist or region property from the g
 
 ## 10. Acceptance Criteria Summary
 
-- Uganda lights first with a visible transition to green.
-- Subsequent countries light in random order with observable bias toward Africa over many iterations.
+- Whole-world is selected by default; the viewer can instead select a continent.
+- Uganda lights first in whole-world and Africa modes; other targets begin within the selected continent.
+- Subsequent countries light in random order within the target, with observable Africa bias in whole-world mode over many iterations.
+- The selectable delay reaches 10 seconds and the configuration return control stops the active animation.
 - Red/green (or configured) semantics are consistent for unreached/reached.
-- Coverage numbers and percentage update correctly and match the dataset feature count.
+- Coverage numbers and percentage update correctly and match the selected target's feature count.
 - Application runs via static hosting after build, with no server dependency for core behavior.
