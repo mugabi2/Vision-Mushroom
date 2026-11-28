@@ -36,46 +36,89 @@
           </div>
           <p class="field-hint">Regions light up in this color when a branch is established.</p>
         </div>
+        <div class="field">
+          <label for="target-continent">Target continent</label>
+          <div class="select-wrap">
+            <select id="target-continent" name="continent">
+              <option value="world" selected>Whole world</option>
+              <option value="AF">Africa</option>
+              <option value="AS">Asia</option>
+              <option value="EU">Europe</option>
+              <option value="NA">North America</option>
+              <option value="SA">South America</option>
+              <option value="OC">Oceania</option>
+            </select>
+          </div>
+          <p class="field-hint">Coverage will be measured within this target.</p>
+        </div>
+        <div class="field">
+          <div class="speed-label-row">
+            <label for="company-speed">Expansion speed</label>
+            <output id="company-speed-value" for="company-speed">Normal · 0.7 sec</output>
+          </div>
+          <input
+            id="company-speed"
+            name="speed"
+            type="range"
+            min="1"
+            max="7"
+            step="1"
+            value="5"
+            aria-describedby="company-speed-hint"
+          />
+          <div class="speed-scale" aria-hidden="true">
+            <span>10 sec</span>
+            <span>Fast</span>
+          </div>
+          <p class="field-hint" id="company-speed-hint">Choose how quickly a new branch appears.</p>
+        </div>
         <button type="submit" class="btn-primary">Start expansion</button>
       </form>
     </div>
 
     <div id="app" class="app is-hidden" hidden>
       <header class="header">
-        <h1>Vision Mushroom</h1>
+        <p class="product-name">Vision Mushroom</p>
+        <h1 id="company-name-title">Your company</h1>
         <p class="tagline" id="company-tagline">Branch expansion across the map</p>
       </header>
       <main class="main">
-        <section class="latest-branch" aria-live="polite">
-          <span class="latest-branch-label">Latest branch established</span>
-          <p class="latest-branch-name" id="latest-branch-name">—</p>
-        </section>
-        <section class="stats">
-          <div class="stat">
-            <span class="stat-label">Regions on map</span>
-            <span class="stat-value" id="stat-total">—</span>
+        <div class="workspace">
+          <aside class="side-rail" aria-label="Expansion status">
+            <section class="latest-branch" aria-live="polite">
+              <span class="latest-branch-label">Latest branch</span>
+              <p class="latest-branch-name" id="latest-branch-name">—</p>
+            </section>
+            <section class="stats">
+              <div class="stat">
+                <span class="stat-label">Target regions</span>
+                <span class="stat-value" id="stat-total">—</span>
+              </div>
+              <div class="stat stat-highlight">
+                <span class="stat-label">Established</span>
+                <span class="stat-value" id="stat-reached">—</span>
+              </div>
+              <div class="stat">
+                <span class="stat-label">Coverage</span>
+                <span class="stat-value" id="stat-percent">—</span>
+              </div>
+            </section>
+            <button type="button" class="btn-secondary" id="back-to-setup">Back to configuration</button>
+          </aside>
+          <div class="map-wrap">
+            <svg
+              id="map"
+              class="map"
+              role="img"
+              aria-label="World map; established regions use your company color"
+            ></svg>
+            <aside class="legend">
+              <span class="legend-item legend-unreached">Not yet reached</span>
+              <span class="legend-item legend-reached">Branch established</span>
+              <span class="legend-item legend-outside is-hidden" id="legend-outside">Outside target</span>
+            </aside>
           </div>
-          <div class="stat stat-highlight">
-            <span class="stat-label">Branches established</span>
-            <span class="stat-value" id="stat-reached">—</span>
-          </div>
-          <div class="stat">
-            <span class="stat-label">Coverage</span>
-            <span class="stat-value" id="stat-percent">—</span>
-          </div>
-        </section>
-        <div class="map-wrap">
-          <svg
-            id="map"
-            class="map"
-            role="img"
-            aria-label="World map; established regions use your company color"
-          ></svg>
         </div>
-        <aside class="legend">
-          <span class="legend-item legend-unreached">Not yet reached</span>
-          <span class="legend-item legend-reached">Branch established</span>
-        </aside>
       </main>
     </div>
     <script type="module" src="/src/main.ts"></script>

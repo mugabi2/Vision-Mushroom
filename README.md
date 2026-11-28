@@ -1,6 +1,6 @@
 # Vision Mushroom
 
-Vision Mushroom is a single-page **visionary animation** that visualizes global expansion on a world map. On first load you enter your **company name** and **company color**; regions start as “unreached” (red) and **light up in your brand color** as branches are established, beginning with **Uganda** and then random expansion biased toward **Africa**. The **latest country** where a branch was just established is called out in the UI, along with **coverage** (count and percentage of map regions reached).
+Vision Mushroom is a single-page **visionary animation** that visualizes expansion on a world map. On first load you enter your **company name**, **company color**, preferred **expansion speed**, and an optional **target continent** (the whole world by default). Target regions start as “unreached” (red) and **light up in your brand color** as branches are established. The **latest country** where a branch was just established is called out in the UI, along with target-based **coverage**. A configuration button stops the animation and returns to the setup screen without losing the entered values.
 
 Full requirements are documented in the [Software Requirements Specification](docs/SRS.md).
 
@@ -17,9 +17,9 @@ Full requirements are documented in the [Software Requirements Specification](do
 | Africa for weighting | [i18n-iso-countries](https://github.com/michaelwittig/node-i18n-iso-countries) `numericToAlpha2` + [countries-list](https://github.com/annexare/Countries) `continent === 'AF'` |
 | Animation | CSS `transition` on path `fill` and `stroke` |
 
-**Coverage / totals** are based on the number of regions actually drawn from the 110m countries layer (currently 177, including a few breakaway or disputed areas that have no ISO numeric `id` in the atlas; those use a stable `name:…` key and are still part of the count). **Uganda** is the first region reached, keyed by ISO 3166-1 numeric `800` (the `id` on the world-atlas feature). **Somaliland** (no numeric `id` in this dataset) is treated as African for selection weighting only.
+**Coverage / totals** are based on the regions in the selected target. With “Whole world” selected, all regions drawn from the 110m countries layer are counted. Countries outside a selected continent remain visible but dimmed. **Uganda** is the first region reached for the whole-world and Africa targets, keyed by ISO 3166-1 numeric `800`; other continent targets begin within their selected continent. **Somaliland** (no numeric `id` in this dataset) is treated as African.
 
-Tuning: in `src/main.ts`, adjust `STEP_MS` (time between new regions) and `AFRICA_SELECTION_WEIGHT` (higher = stronger Africa preference after Uganda).
+Tuning: in `src/main.ts`, adjust `SPEED_OPTIONS` (the seven user-selectable animation speeds, from 10 seconds to 0.2 seconds) and `AFRICA_SELECTION_WEIGHT` (higher = stronger Africa preference after Uganda in whole-world mode).
 
 ## Prerequisites
 
